@@ -119,7 +119,7 @@ cd Devops
 cd ~/Devops/webapp
 
 # Install dependencies
-pip3 install -r requirements.txt
+pip3 install -r requirements.txt --break-system-packages
 
 # Run app
 python3 app.py
