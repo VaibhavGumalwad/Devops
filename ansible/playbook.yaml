@@ -1,0 +1,38 @@
+---
+- name: Deploy webapp to Kubernetes
+  hosts: localhost
+  connection: local
+  gather_facts: no
+  
+  vars:
+    docker_image: "{{ lookup('env', 'ECR_REGISTRY') }}/webapp:{{ lookup('env', 'BUILD_NUMBER') | default('latest', true) }}"
+    
+  tasks:
+    - name: Update kubeconfig for EKS
+      shell: |
+        aws eks update-kubeconfig --name {{ cluster_name }} --region {{ aws_region }}
+      args:
+        executable: /bin/bash
+      
+    - name: Update deployment image in k8s manifest
+      replace:
+        path: ../k8s/deployment.yaml
+        regexp: '<DOCKER_REGISTRY>/webapp:latest'
+        replace: "{{ docker_image }}"
+    
+    - name: Apply Kubernetes deployment
+      shell: kubectl apply -f ../k8s/deployment.yaml
+      
+    - name: Apply Kubernetes service
+      shell: kubectl apply -f ../k8s/service.yaml
+      
+    - name: Wait for deployment to be ready
+      shell: kubectl rollout status deployment/webapp-deployment
+      
+    - name: Get service endpoint
+      shell: kubectl get svc webapp-service -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'
+      register: service_endpoint
+      
+    - name: Display service endpoint
+      debug:
+        msg: "Application is available at: http://{{ service_endpoint.stdout }}"
